@@ -47,7 +47,7 @@ public class CaregiverMainActivity extends AppCompatActivity {
     private static final int PERMISSION_REQUEST_CODE = 202;
 
     private TextView tvCaregiverName, tvMonitoredSeniorName, tvSafeZoneBadge, tvCaregiverBattery, tvCaregiverLastUpdated;
-    private MaterialButton btnCenterSenior, btnCallSenior, btnSimulateGps;
+    private MaterialButton btnCenterSenior, btnCallSenior, btnSimulateGps, btnReminders;
     private MaterialCardView cardSosAlert;
     private ImageButton btnCaregiverLogout;
     private MapView caregiverMapView;
@@ -125,6 +125,7 @@ public class CaregiverMainActivity extends AppCompatActivity {
         btnCenterSenior = findViewById(R.id.btnCenterSenior);
         btnCallSenior = findViewById(R.id.btnCallSenior);
         btnSimulateGps = findViewById(R.id.btnSimulateGps);
+        btnReminders = findViewById(R.id.btnReminders);
         cardSosAlert = findViewById(R.id.cardSosAlert);
         btnCaregiverLogout = findViewById(R.id.btnCaregiverLogout);
 
@@ -192,6 +193,7 @@ public class CaregiverMainActivity extends AppCompatActivity {
         });
 
         btnSimulateGps.setOnClickListener(v -> showSetHomeAddressDialog());
+        btnReminders.setOnClickListener(v -> showRemindersDialog());
 
         btnCaregiverLogout.setOnClickListener(v -> {
             FirebaseManager.stopListening();
@@ -210,6 +212,58 @@ public class CaregiverMainActivity extends AppCompatActivity {
             cardSosAlert.setVisibility(View.GONE);
             Toast.makeText(this, "Alarma SOS atendida y desactivada", Toast.LENGTH_SHORT).show();
         });
+    }
+
+    private int selectedHour = 8;
+    private int selectedMinute = 0;
+
+    private void showRemindersDialog() {
+        View dialogView = getLayoutInflater().inflate(R.layout.dialog_reminders, null);
+        TextInputEditText etMedName = dialogView.findViewById(R.id.etMedName);
+        TextView tvSelectedTime = dialogView.findViewById(R.id.tvSelectedTime);
+        MaterialButton btnPickTime = dialogView.findViewById(R.id.btnPickTime);
+        MaterialButton btnAddReminder = dialogView.findViewById(R.id.btnAddReminder);
+
+        btnPickTime.setOnClickListener(v -> {
+            android.app.TimePickerDialog timePickerDialog = new android.app.TimePickerDialog(this, (view, hourOfDay, minute) -> {
+                selectedHour = hourOfDay;
+                selectedMinute = minute;
+                tvSelectedTime.setText(String.format(Locale.getDefault(), "Hora programada: %02d:%02d", selectedHour, selectedMinute));
+            }, selectedHour, selectedMinute, true);
+            timePickerDialog.show();
+        });
+
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("💊 Gestión de Pastillero")
+                .setView(dialogView)
+                .setNegativeButton("Cerrar", null)
+                .create();
+
+        btnAddReminder.setOnClickListener(v -> {
+            String medName = etMedName.getText() != null ? etMedName.getText().toString().trim() : "";
+            if (!medName.isEmpty()) {
+                String code = currentCaregiver.getLinkedCode();
+                if (code != null && !code.isEmpty()) {
+                    String cleanCode = code.trim().replaceAll("[^a-zA-Z0-9-]", "").toUpperCase();
+                    com.google.firebase.database.DatabaseReference ref = com.google.firebase.database.FirebaseDatabase.getInstance().getReference("rastreo").child(cleanCode).child("recordatorios").push();
+
+                    java.util.Map<String, Object> map = new java.util.HashMap<>();
+                    map.put("id", ref.getKey());
+                    map.put("title", medName);
+                    map.put("hour", selectedHour);
+                    map.put("minute", selectedMinute);
+                    map.put("active", true);
+                    ref.setValue(map);
+
+                    Toast.makeText(this, "Recordatorio guardado con éxito", Toast.LENGTH_SHORT).show();
+                    dialog.dismiss();
+                }
+            } else {
+                Toast.makeText(this, "Ingresa el nombre del medicamento", Toast.LENGTH_SHORT).show();
+            }
+        });
+
+        dialog.show();
     }
 
     private void showSetHomeAddressDialog() {

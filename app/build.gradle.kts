@@ -39,6 +39,7 @@ dependencies {
     implementation("org.osmdroid:osmdroid-android:6.1.20")
     implementation("com.google.android.gms:play-services-location:21.3.0")
     implementation("com.google.android.gms:play-services-maps:19.0.0")
+    implementation("androidx.work:work-runtime:2.9.1")
     
     // Official Firebase SDKs for Auth & Realtime Database
     implementation(platform("com.google.firebase:firebase-bom:33.7.0"))

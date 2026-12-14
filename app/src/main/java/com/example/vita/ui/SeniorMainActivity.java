@@ -48,7 +48,7 @@ public class SeniorMainActivity extends AppCompatActivity {
     private static final int PERMISSION_REQUEST_LOCATION = 101;
 
     private TextView tvSeniorGreeting, tvSeniorInfo, tvGuidanceText;
-    private MaterialButton btnSos, btnWhereAmI, btnGoHome, btnCallCaregiver;
+    private MaterialButton btnSos, btnWhereAmI, btnGoHome, btnCallCaregiver, btnVoiceCommand;
     private MaterialCardView cardGuidance;
     private ImageButton btnSeniorLogout;
     private MapView seniorMapView;
@@ -68,6 +68,7 @@ public class SeniorMainActivity extends AppCompatActivity {
     private Marker homeMarker;
     private org.osmdroid.views.overlay.Polyline currentRoutePolyline;
     private boolean isFirstLocationReceived = false;
+    private com.example.vita.utils.FallDetectorManager fallDetectorManager;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -111,6 +112,17 @@ public class SeniorMainActivity extends AppCompatActivity {
         setupLocationUpdates();
         checkLocationPermission();
         startListeningForUpdatesFromCloud();
+        startReminderChecker();
+
+        fallDetectorManager = new com.example.vita.utils.FallDetectorManager(this, currentSenior.getLinkedCode(), () -> {});
+        fallDetectorManager.startListening();
+
+        tvSeniorGreeting.setOnLongClickListener(v -> {
+            if (fallDetectorManager != null) {
+                fallDetectorManager.triggerDemo();
+            }
+            return true;
+        });
     }
 
     private void initViews() {
@@ -121,6 +133,7 @@ public class SeniorMainActivity extends AppCompatActivity {
         btnWhereAmI = findViewById(R.id.btnWhereAmI);
         btnGoHome = findViewById(R.id.btnGoHome);
         btnCallCaregiver = findViewById(R.id.btnCallCaregiver);
+        btnVoiceCommand = findViewById(R.id.btnVoiceCommand);
         cardGuidance = findViewById(R.id.cardGuidance);
         btnSeniorLogout = findViewById(R.id.btnSeniorLogout);
 
@@ -168,6 +181,7 @@ public class SeniorMainActivity extends AppCompatActivity {
         btnGoHome.setOnClickListener(v -> handleGoHomeAction());
         btnSos.setOnClickListener(v -> triggerSosEmergency());
         btnCallCaregiver.setOnClickListener(v -> callCaregiver());
+        btnVoiceCommand.setOnClickListener(v -> startVoiceRecognition());
         cardGuidance.setOnClickListener(v -> showCancelGuidanceDialog());
         btnSeniorLogout.setOnClickListener(v -> {
             FirebaseManager.stopListening();
@@ -177,6 +191,51 @@ public class SeniorMainActivity extends AppCompatActivity {
             startActivity(intent);
             finish();
         });
+    }
+
+    private void startVoiceRecognition() {
+        if (ActivityCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.RECORD_AUDIO}, 303);
+            return;
+        }
+
+        try {
+            android.content.Intent intent = new android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+            intent.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+            intent.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, "es-ES");
+            intent.putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, "Di un comando: 'Ir a casa', 'Ayuda' o 'Llamar'");
+
+            android.speech.SpeechRecognizer recognizer = android.speech.SpeechRecognizer.createSpeechRecognizer(this);
+            recognizer.setRecognitionListener(new android.speech.RecognitionListener() {
+                @Override public void onReadyForSpeech(Bundle params) { speakText("Te escucho..."); }
+                @Override public void onBeginningOfSpeech() {}
+                @Override public void onRmsChanged(float rmsdB) {}
+                @Override public void onBufferReceived(byte[] buffer) {}
+                @Override public void onEndOfSpeech() {}
+                @Override public void onError(int error) { speakText("No pude escuchar bien, intenta de nuevo"); }
+                @Override
+                public void onResults(Bundle results) {
+                    java.util.ArrayList<String> matches = results.getStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION);
+                    if (matches != null && !matches.isEmpty()) {
+                        String spoken = matches.get(0).toLowerCase(Locale.ROOT);
+                        if (spoken.contains("casa") || spoken.contains("volver") || spoken.contains("perdí")) {
+                            handleGoHomeAction();
+                        } else if (spoken.contains("ayuda") || spoken.contains("socorro") || spoken.contains("emergencia") || spoken.contains("caí")) {
+                            triggerSosEmergency();
+                        } else if (spoken.contains("llamar") || spoken.contains("cuidador")) {
+                            callCaregiver();
+                        } else {
+                            speakText("No entendí. Puedes decir: Ir a casa, Ayuda o Llamar");
+                        }
+                    }
+                }
+                @Override public void onPartialResults(Bundle partialResults) {}
+                @Override public void onEvent(int eventType, Bundle params) {}
+            });
+            recognizer.startListening(intent);
+        } catch (Exception e) {
+            Toast.makeText(this, "El reconocimiento de voz no está disponible en este dispositivo", Toast.LENGTH_SHORT).show();
+        }
     }
 
     private void startListeningForUpdatesFromCloud() {
@@ -578,6 +637,7 @@ public class SeniorMainActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         if (seniorMapView != null) seniorMapView.onResume();
+        if (fallDetectorManager != null) fallDetectorManager.startListening();
         startLocationUpdates();
     }
 
@@ -585,6 +645,7 @@ public class SeniorMainActivity extends AppCompatActivity {
     protected void onPause() {
         super.onPause();
         if (seniorMapView != null) seniorMapView.onPause();
+        if (fallDetectorManager != null) fallDetectorManager.stopListening();
         if (fusedLocationClient != null && locationCallback != null) {
             fusedLocationClient.removeLocationUpdates(locationCallback);
         }
@@ -593,9 +654,85 @@ public class SeniorMainActivity extends AppCompatActivity {
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        stopReminderChecker();
         if (tts != null) {
             tts.stop();
             tts.shutdown();
         }
+    }
+
+    private final android.os.Handler reminderHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+    private Runnable reminderRunnable;
+    private String lastTriggeredKey = "";
+
+    private void startReminderChecker() {
+        reminderRunnable = new Runnable() {
+            @Override
+            public void run() {
+                checkActiveReminders();
+                reminderHandler.postDelayed(this, 30000); // Check every 30 seconds
+            }
+        };
+        reminderHandler.post(reminderRunnable);
+    }
+
+    private void stopReminderChecker() {
+        if (reminderHandler != null && reminderRunnable != null) {
+            reminderHandler.removeCallbacks(reminderRunnable);
+        }
+    }
+
+    private void checkActiveReminders() {
+        if (currentSenior == null || currentSenior.getLinkedCode() == null) return;
+
+        String cleanCode = currentSenior.getLinkedCode().trim().replaceAll("[^a-zA-Z0-9-]", "").toUpperCase();
+        com.google.firebase.database.FirebaseDatabase.getInstance().getReference("rastreo")
+                .child(cleanCode).child("recordatorios")
+                .addListenerForSingleValueEvent(new com.google.firebase.database.ValueEventListener() {
+                    @Override
+                    public void onDataChange(@NonNull com.google.firebase.database.DataSnapshot snapshot) {
+                        if (!snapshot.exists()) return;
+
+                        java.util.Calendar cal = java.util.Calendar.getInstance();
+                        int currentHour = cal.get(java.util.Calendar.HOUR_OF_DAY);
+                        int currentMinute = cal.get(java.util.Calendar.MINUTE);
+
+                        for (com.google.firebase.database.DataSnapshot child : snapshot.getChildren()) {
+                            Boolean active = child.child("active").getValue(Boolean.class);
+                            Long h = child.child("hour").getValue(Long.class);
+                            Long m = child.child("minute").getValue(Long.class);
+                            String title = child.child("title").getValue(String.class);
+                            String id = child.child("id").getValue(String.class);
+
+                            if (active != null && active && h != null && m != null && title != null) {
+                                if (h.intValue() == currentHour && m.intValue() == currentMinute) {
+                                    String key = id + "_" + currentHour + "_" + currentMinute;
+                                    if (!key.equals(lastTriggeredKey)) {
+                                        lastTriggeredKey = key;
+                                        triggerReminderAlert(title, child.getRef());
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    @Override
+                    public void onCancelled(@NonNull com.google.firebase.database.DatabaseError error) {}
+                });
+    }
+
+    private void triggerReminderAlert(String title, com.google.firebase.database.DatabaseReference ref) {
+        String announcement = "Hola " + currentSenior.getName() + ", es hora de tomar tu " + title;
+        speakText(announcement);
+
+        new AlertDialog.Builder(this)
+                .setTitle("💊 ¡Hora de tu Medicina!")
+                .setMessage(announcement)
+                .setPositiveButton("YA LA TOMÉ", (d, w) -> {
+                    ref.child("lastTakenTimestamp").setValue(System.currentTimeMillis());
+                    Toast.makeText(this, "¡Excelente! Registrado con éxito", Toast.LENGTH_SHORT).show();
+                })
+                .setCancelable(false)
+                .show();
     }
 }
