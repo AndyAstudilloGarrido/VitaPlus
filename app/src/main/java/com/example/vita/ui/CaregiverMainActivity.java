@@ -129,9 +129,9 @@ public class CaregiverMainActivity extends AppCompatActivity {
         btnCaregiverLogout = findViewById(R.id.btnCaregiverLogout);
 
         cardSosAlert.setVisibility(View.GONE);
+        tvCaregiverLastUpdated.setVisibility(View.GONE);
         tvCaregiverName.setText("Cuidador: " + currentCaregiver.getName());
         tvMonitoredSeniorName.setText(linkedSenior != null ? linkedSenior.getName() : "Adulto Mayor");
-        tvCaregiverLastUpdated.setText("Esperando ubicación GPS del adulto mayor...");
         btnSimulateGps.setText("Fijar Casa");
     }
 
@@ -242,13 +242,40 @@ public class CaregiverMainActivity extends AppCompatActivity {
     private void geocodeAndSaveHome(String addressString) {
         try {
             Geocoder geocoder = new Geocoder(this, Locale.getDefault());
-            List<Address> addresses = geocoder.getFromLocationName(addressString, 1);
-            if (addresses != null && !addresses.isEmpty()) {
-                Address addr = addresses.get(0);
-                saveHomeLocation(addressString, addr.getLatitude(), addr.getLongitude());
-            } else {
-                Toast.makeText(this, "No se encontró la dirección.", Toast.LENGTH_LONG).show();
+            
+            // Try multiple variations for Chilean cities (Iquique, Santiago, etc.)
+            String[] queries = new String[] {
+                addressString,
+                addressString + ", Iquique, Chile",
+                addressString + ", Chile"
+            };
+
+            for (String q : queries) {
+                try {
+                    List<Address> addresses = geocoder.getFromLocationName(q, 1);
+                    if (addresses != null && !addresses.isEmpty()) {
+                        Address addr = addresses.get(0);
+                        if (addr.hasLatitude() && addr.hasLongitude()) {
+                            saveHomeLocation(addressString, addr.getLatitude(), addr.getLongitude());
+                            return;
+                        }
+                    }
+                } catch (Exception ignored) {}
             }
+
+            new AlertDialog.Builder(this)
+                    .setTitle("📍 Dirección no encontrada")
+                    .setMessage("No pudimos encontrar '" + addressString + "'.\n\nSugerencia: Puedes incluir la ciudad (ej: 'Baquedano 123, Iquique'), o pararte en la puerta de la casa y presionar 'Usar mi ubicación actual' para registrarla con precisión GPS exacta.")
+                    .setPositiveButton("Usar Ubicación Actual", (d, w) -> {
+                        if (caregiverPoint.getLatitude() != 0.0) {
+                            saveHomeLocation("Casa de " + (linkedSenior != null ? linkedSenior.getName() : "Abuelo"), caregiverPoint.getLatitude(), caregiverPoint.getLongitude());
+                        } else {
+                            Toast.makeText(this, "Obteniendo GPS actual...", Toast.LENGTH_SHORT).show();
+                        }
+                    })
+                    .setNegativeButton("Intentar de nuevo", (d, w) -> showSetHomeAddressDialog())
+                    .show();
+
         } catch (Exception e) {
             Toast.makeText(this, "Error al buscar la dirección.", Toast.LENGTH_SHORT).show();
         }

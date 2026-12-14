@@ -26,9 +26,9 @@ public class FirebaseManager {
     }
 
     /**
-     * Senior device pushes live GPS, battery, and SOS telemetry to Firebase & Cloud Sync
+     * Senior device pushes live GPS telemetry (lat, lng, battery, speed) without affecting SOS status
      */
-    public static void pushSeniorTelemetry(String codigoVita, String name, double lat, double lng, int battery, float speed, boolean isSos) {
+    public static void pushSeniorTelemetry(String codigoVita, String name, double lat, double lng, int battery, float speed) {
         if (codigoVita == null || codigoVita.trim().isEmpty()) return;
 
         try {
@@ -43,20 +43,33 @@ public class FirebaseManager {
                 map.put("lng", lng);
                 map.put("battery", battery);
                 map.put("speed", speed);
-                map.put("isSosActive", isSos);
                 map.put("timestamp", System.currentTimeMillis());
 
                 seniorRef.setValue(map);
-                root.child("rastreo").child(cleanCode).child("emergencia").child("activa").setValue(isSos);
             }
         } catch (Throwable ignored) {}
 
-        // Parallel Cloud Sync fallback
-        CloudSyncManager.pushSeniorStatus(codigoVita, name, lat, lng, battery, speed, isSos);
+        CloudSyncManager.pushSeniorStatus(codigoVita, name, lat, lng, battery, speed, false);
     }
 
     /**
-     * Caregiver sets Senior's Home location in Firebase & Cloud Sync
+     * Triggers SOS Emergency state in Firebase (Only when button is pressed)
+     */
+    public static void triggerEmergency(String codigoVita) {
+        if (codigoVita == null || codigoVita.trim().isEmpty()) return;
+
+        try {
+            DatabaseReference root = getRootRef();
+            if (root != null) {
+                String cleanCode = codigoVita.trim().replaceAll("[^a-zA-Z0-9-]", "").toUpperCase();
+                root.child("rastreo").child(cleanCode).child("emergencia").child("activa").setValue(true);
+                root.child("rastreo").child(cleanCode).child("emergencia").child("timestamp").setValue(System.currentTimeMillis());
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    /**
+     * Caregiver sets Senior's Home location in Firebase
      */
     public static void pushHomeLocation(String codigoVita, String address, double lat, double lng, int safeRadiusMeters) {
         if (codigoVita == null || codigoVita.trim().isEmpty()) return;
@@ -77,7 +90,6 @@ public class FirebaseManager {
             }
         } catch (Throwable ignored) {}
 
-        // Parallel Cloud Sync fallback
         CloudSyncManager.pushHomeLocation(codigoVita, address, lat, lng, safeRadiusMeters);
     }
 
@@ -102,12 +114,11 @@ public class FirebaseManager {
             }
         } catch (Throwable ignored) {}
 
-        // Parallel Cloud Sync fallback
         CloudSyncManager.pushCaregiverLocation(codigoVita, lat, lng);
     }
 
     /**
-     * Clear SOS emergency status in Firebase & Cloud Sync
+     * Clear SOS emergency status in Firebase
      */
     public static void clearEmergency(String codigoVita) {
         if (codigoVita == null || codigoVita.trim().isEmpty()) return;
@@ -123,9 +134,6 @@ public class FirebaseManager {
         CloudSyncManager.pushSeniorStatus(codigoVita, "", 0.0, 0.0, 100, 0.0f, false);
     }
 
-    /**
-     * Listen in real-time to /rastreo/{codigoVita} using official Firebase ValueEventListener
-     */
     private static ValueEventListener activeListener;
     private static DatabaseReference activeRef;
 
@@ -155,10 +163,7 @@ public class FirebaseManager {
             }
         } catch (Throwable ignored) {}
 
-        // Also listen via CloudSyncManager for guaranteed sync
-        CloudSyncManager.startSyncListening(codigoVita, cloudSnapshot -> {
-            // Memory Cloud Sync receives updates in parallel
-        });
+        CloudSyncManager.startSyncListening(codigoVita, cloudSnapshot -> {});
     }
 
     public static void stopListening() {

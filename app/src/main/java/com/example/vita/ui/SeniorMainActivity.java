@@ -66,6 +66,7 @@ public class SeniorMainActivity extends AppCompatActivity {
     private Marker seniorMarker;
     private Marker caregiverMarker;
     private Marker homeMarker;
+    private org.osmdroid.views.overlay.Polyline currentRoutePolyline;
     private boolean isFirstLocationReceived = false;
 
     @Override
@@ -167,6 +168,7 @@ public class SeniorMainActivity extends AppCompatActivity {
         btnGoHome.setOnClickListener(v -> handleGoHomeAction());
         btnSos.setOnClickListener(v -> triggerSosEmergency());
         btnCallCaregiver.setOnClickListener(v -> callCaregiver());
+        cardGuidance.setOnClickListener(v -> showCancelGuidanceDialog());
         btnSeniorLogout.setOnClickListener(v -> {
             FirebaseManager.stopListening();
             sessionManager.logout();
@@ -202,6 +204,15 @@ public class SeniorMainActivity extends AppCompatActivity {
                 Double cgLng = cgSnap.child("lng").getValue(Double.class);
                 if (cgLat != null && cgLng != null && cgLat != 0.0 && cgLng != 0.0) {
                     caregiverPoint = new GeoPoint(cgLat, cgLng);
+                }
+            }
+
+            com.google.firebase.database.DataSnapshot emSnap = snapshot.child("emergencia");
+            if (emSnap.exists()) {
+                Boolean act = emSnap.child("activa").getValue(Boolean.class);
+                if (act != null && !act) {
+                    isSosActiveState = false;
+                    dbHelper.updateSeniorStatus(currentSenior.getId(), currentSeniorPoint.getLatitude(), currentSeniorPoint.getLongitude(), getRealBatteryLevel(), false);
                 }
             }
 
@@ -271,16 +282,39 @@ public class SeniorMainActivity extends AppCompatActivity {
     private void geocodeAndSaveHome(String addressString) {
         try {
             Geocoder geocoder = new Geocoder(this, Locale.getDefault());
-            List<Address> addresses = geocoder.getFromLocationName(addressString, 1);
-            if (addresses != null && !addresses.isEmpty()) {
-                Address addr = addresses.get(0);
-                saveHomeAddress(addressString, addr.getLatitude(), addr.getLongitude());
-            } else {
-                Toast.makeText(this, "No se encontró la dirección exacta. Usando ubicación actual.", Toast.LENGTH_LONG).show();
-                saveHomeAddress(addressString, currentSeniorPoint.getLatitude(), currentSeniorPoint.getLongitude());
+            
+            // Try multiple variations for Chilean cities (Iquique, Santiago, etc.)
+            String[] queries = new String[] {
+                addressString,
+                addressString + ", Iquique, Chile",
+                addressString + ", Chile"
+            };
+
+            for (String q : queries) {
+                try {
+                    List<Address> addresses = geocoder.getFromLocationName(q, 1);
+                    if (addresses != null && !addresses.isEmpty()) {
+                        Address addr = addresses.get(0);
+                        if (addr.hasLatitude() && addr.hasLongitude()) {
+                            saveHomeAddress(addressString, addr.getLatitude(), addr.getLongitude());
+                            return;
+                        }
+                    }
+                } catch (Exception ignored) {}
             }
+
+            new AlertDialog.Builder(this)
+                    .setTitle("📍 Dirección no encontrada")
+                    .setMessage("No pudimos encontrar '" + addressString + "'.\n\nSugerencia: Puedes incluir la ciudad (ej: 'Baquedano 123, Iquique'), o pararte en la puerta de tu casa y presionar 'Usar mi ubicación actual' para guardarla con precisión GPS exacta.")
+                    .setPositiveButton("Usar Ubicación Actual", (d, w) -> {
+                        String streetStr = getStreetAddress(currentSeniorPoint.getLatitude(), currentSeniorPoint.getLongitude());
+                        saveHomeAddress(streetStr, currentSeniorPoint.getLatitude(), currentSeniorPoint.getLongitude());
+                    })
+                    .setNegativeButton("Intentar de nuevo", (d, w) -> showSetHomeAddressDialog())
+                    .show();
+
         } catch (Exception e) {
-            saveHomeAddress(addressString, currentSeniorPoint.getLatitude(), currentSeniorPoint.getLongitude());
+            Toast.makeText(this, "Error al buscar la dirección. Usa tu ubicación actual.", Toast.LENGTH_LONG).show();
         }
     }
 
@@ -311,11 +345,34 @@ public class SeniorMainActivity extends AppCompatActivity {
                 seniorMapView.getController().setZoom(17.5);
             }
 
+            if (currentRoutePolyline != null) {
+                seniorMapView.getOverlays().remove(currentRoutePolyline);
+            }
+            currentRoutePolyline = result.polyline;
+
             cardGuidance.setVisibility(View.VISIBLE);
-            tvGuidanceText.setText("Estás a aproximadamente " + (int) result.distanceMeters + " metros de casa.");
+            tvGuidanceText.setText("🏡 Guiando a casa (" + (int) result.distanceMeters + "m)\nToca aquí para cancelar");
 
             showRouteStepsDialog(result.stepInstructions, (int) result.distanceMeters);
         });
+    }
+
+    private void showCancelGuidanceDialog() {
+        new AlertDialog.Builder(this)
+                .setTitle("🧭 ¿Cancelar Guía hacia Casa?")
+                .setMessage("¿Deseas finalizar y limpiar la ruta de navegación del mapa?")
+                .setPositiveButton("Sí, cancelar guía", (dialog, which) -> {
+                    cardGuidance.setVisibility(View.GONE);
+                    if (currentRoutePolyline != null) {
+                        seniorMapView.getOverlays().remove(currentRoutePolyline);
+                        currentRoutePolyline = null;
+                        seniorMapView.invalidate();
+                    }
+                    speakText("Guía cancelada");
+                    Toast.makeText(this, "Guía hacia casa cancelada", Toast.LENGTH_SHORT).show();
+                })
+                .setNegativeButton("Continuar guiado", null)
+                .show();
     }
 
     private void showRouteStepsDialog(List<String> steps, int totalMeters) {
@@ -420,10 +477,11 @@ public class SeniorMainActivity extends AppCompatActivity {
         }
         dbHelper.updateSeniorStatus(currentSenior.getId(), lat, lng, battery, isSosActiveState);
 
+        // Send GPS telemetry without touching emergency status
         FirebaseManager.pushSeniorTelemetry(
                 currentSenior.getLinkedCode(),
                 currentSenior.getName(),
-                lat, lng, battery, 0.0f, isSosActiveState
+                lat, lng, battery, 0.0f
         );
     }
 
@@ -444,13 +502,8 @@ public class SeniorMainActivity extends AppCompatActivity {
         int battery = getRealBatteryLevel();
         dbHelper.updateSeniorStatus(currentSenior.getId(), currentSeniorPoint.getLatitude(), currentSeniorPoint.getLongitude(), battery, true);
 
-        FirebaseManager.pushSeniorTelemetry(
-                currentSenior.getLinkedCode(),
-                currentSenior.getName(),
-                currentSeniorPoint.getLatitude(),
-                currentSeniorPoint.getLongitude(),
-                battery, 0.0f, true
-        );
+        // Trigger SOS emergency in Firebase once
+        FirebaseManager.triggerEmergency(currentSenior.getLinkedCode());
 
         speakText("Alerta de auxilio activada");
         new AlertDialog.Builder(this)
