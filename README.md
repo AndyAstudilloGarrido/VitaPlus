@@ -1,10 +1,10 @@
-# 👵📱 Vita+ : Asistencia Inteligente y Rastreo GPS para Adultos Mayores
+# Vita+ : Asistencia Inteligente y Rastreo GPS para Adultos Mayores
 
 **Vita+** es una aplicación móvil desarrollada en Android (Java) diseñada específicamente para asistir a adultos mayores en su movilidad, geolocalización y recordatorios de salud, permitiendo al mismo tiempo a sus familiares o cuidadores realizar un monitoreo en tiempo real con alertas de emergencia y geocercas.
 
 ---
 
-## 🚀 Características Principales
+##  Características Principales
 
 1. **Interfaz Accesible para Adultos Mayores (*Senior-Centric*):**
    - Botones grandes de alto contraste.
@@ -30,9 +30,9 @@
 
 ---
 
-## 📖 Guía de Uso
+## Guía de Uso
 
-### 1️⃣ Primer Inicio y Registro de Cuentas
+### Primer Inicio y Registro de Cuentas
 1. Al abrir la app por primera vez, verás la pantalla de **Inicio de Sesión / Registro**.
 2. **Rol Adulto Mayor:**
    - Regístrate seleccionando el rol **Persona Mayor (Abuelo)**.
@@ -43,7 +43,7 @@
 
 ---
 
-### 👵 2️⃣ Guía para el Adulto Mayor (SeniorMainActivity)
+### Guía para el Adulto Mayor (SeniorMainActivity)
 * **Ir a Casa:** Toca el botón verde **"IR A CASA"**. Si el cuidador ya fijó la ubicación del hogar, la app trazará la ruta en el mapa y abrirá la navegación de Google Maps. Puedes cancelar el guiado tocando el banner superior.
 * **Comandos de Voz:** Toca el botón **"🎙️ HABLAR CON VITA+"** y di *"Ir a casa"*, *"Ayuda"* o *"Llamar"*.
 * **Pedir Ayuda (SOS):** Toca el botón rojo **"SOS"** en caso de emergencia para enviar un aviso inmediato al cuidador.
@@ -51,7 +51,7 @@
 
 ---
 
-### 🧑‍⚕️ 3️⃣ Guía para el Cuidador (CaregiverMainActivity)
+### Guía para el Cuidador (CaregiverMainActivity)
 * **Mapa en Tiempo Real:** Visualiza la ubicación en vivo del abuelo, tu posición y la ubicación de Casa con su círculo de Zona Segura (250m).
 * **Fijar Casa:** Toca el botón **"Fijar Casa"** para establecer la dirección del hogar mediante tu ubicación actual GPS o búsqueda por texto.
 * **Pastillero y Recordatorios:** Toca **"💊 PASTILLERO Y RECORDATORIOS"** para agregar nuevos medicamentos con su hora correspondiente.
@@ -59,14 +59,14 @@
 
 ---
 
-## 🛠️ Cómo Probar con un Solo Celular Físico
+## Cómo Probar con un Solo Celular Físico
 1. Instala la app en tu **celular físico** e inicia sesión como **Adulto Mayor**.
 2. En tu computadora con **Android Studio**, abre un **Emulador Android** e inicia sesión como **Cuidador** usando el mismo código (`VITA-101`).
 3. Podrás probar en tiempo real el rastreo GPS, los cambios de batería y las alertas SOS bidireccionales.
 
 ---
 
-## 🛠️ Tecnologías Utilizadas
+##  Tecnologías Utilizadas
 - **Lenguaje:** 100% Java
 - **UI / UX:** Material Design 3, Alta Contraste, TextToSpeech & SpeechRecognizer
 - **Mapas:** OpenStreetMap (*osmdroid*) con tiles optimizados y marcadores vectoriales personalizados.
