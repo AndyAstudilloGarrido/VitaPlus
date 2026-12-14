@@ -1,0 +1,52 @@
+<resources>
+    <string name="app_name">Vita+</string>
+    <string name="app_slogan">Tu tranquilidad y ubicación en todo momento</string>
+
+    <!-- Roles -->
+    <string name="role_senior">Persona Mayor (Abuelo)</string>
+    <string name="role_caregiver">Cuidador / Familiar</string>
+    <string name="select_role">Selecciona cómo deseas ingresar:</string>
+
+    <!-- Login & Auth -->
+    <string name="login_title">Iniciar Sesión</string>
+    <string name="register_title">Crear Cuenta Vita+</string>
+    <string name="email_hint">Correo Electrónico</string>
+    <string name="password_hint">Contraseña</string>
+    <string name="name_hint">Nombre Completo</string>
+    <string name="phone_hint">Teléfono de Contacto</string>
+    <string name="home_address_hint">Dirección de Casa (para navegación)</string>
+    <string name="vinculation_code_hint">Código de Vinculación (ej. VITA-102)</string>
+    <string name="login_button">Ingresar</string>
+    <string name="register_button">Registrarse</string>
+    <string name="no_account_register">¿No tienes cuenta? Regístrate aquí</string>
+    <string name="already_account_login">¿Ya tienes cuenta? Inicia sesión</string>
+    <string name="quick_login_demo">Ingreso Rápido de Prueba (Demo)</string>
+
+    <!-- Senior Actions -->
+    <string name="where_am_i">¿Dónde estoy?</string>
+    <string name="go_home">Ir a Casa</string>
+    <string name="sos_help">PEDIR AYUDA (SOS)</string>
+    <string name="call_caregiver">Llamar a mi Cuidador</string>
+    <string name="safe_at_home">¡Estás cerca de casa!</string>
+    <string name="nav_to_home_title">Guiando hacia Casa...</string>
+    <string name="nav_instruction_sample">Sigue el mapa marcado en azul directo a tu casa.</string>
+
+    <!-- Caregiver Actions -->
+    <string name="caregiver_dashboard_title">Panel del Cuidador</string>
+    <string name="monitoring_senior">Monitoreando a:</string>
+    <string name="center_on_senior">Ubicación del Abuelo</string>
+    <string name="safe_zone">Zona Segura</string>
+    <string name="safe_zone_ok">Estado: DENTRO DE ZONA SEGURA</string>
+    <string name="safe_zone_alert">¡ALERTA: Fuera de Zona Segura!</string>
+    <string name="battery_status">Batería del dispositivo:</string>
+    <string name="last_update">Última actualización: Hace un momento</string>
+    <string name="call_senior">Llamar al Abuelo</string>
+    <string name="send_message">Enviar Mensaje</string>
+    <string name="simulate_gps">Simular Movimiento GPS</string>
+    <string name="logout">Cerrar Sesión</string>
+
+    <!-- Dialogs -->
+    <string name="sos_sent_title">¡Alerta SOS Enviada!</string>
+    <string name="sos_sent_message">Se ha enviado tu ubicación actual a tu cuidador y se inició la llamada de emergencia.</string>
+    <string name="close">Entendido</string>
+</resources>

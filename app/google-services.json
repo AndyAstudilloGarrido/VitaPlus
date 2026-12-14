@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "562464686812",
+    "project_id": "vitaplusapp",
+    "storage_bucket": "vitaplusapp.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:562464686812:android:920ac77e729b1de5c72a19",
+        "android_client_info": {
+          "package_name": "com.example.vita"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAaigMkEQRP8NOHszJpu69usg11EKZfvrI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
